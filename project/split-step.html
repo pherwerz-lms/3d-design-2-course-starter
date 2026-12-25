@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cut a STEP file into pieces</title>
+<style>
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+textarea { width: 100%; height: 6rem; font: 12px monospace; }
+button { font: inherit; margin: .3rem .5rem .3rem 0; }
+</style>
+</head>
+<body>
+<h1>Cut a STEP file into pieces</h1>
+<p>The hand-in form takes at most 100,000 characters a file and 300,000 in all. This page takes out blanks that mean nothing and cuts the file at the ends of lines. It works on your own computer: nothing is sent anywhere.</p>
+<p><input type="file" id="file" accept=".step,.stp" aria-label="STEP file"></p>
+<p id="note" role="status">Choose your STEP file.</p>
+<div id="pieces"></div>
+<script>
+// Takes out line ends and double blanks between words, but never inside a text in quotation marks.
+function tidy(text) {
+  const parts = text.replace(/\r\n?/g, '\n').split("'");
+  for (let i = 0; i < parts.length; i += 2) {
+    parts[i] = parts[i].replace(/[ \t\n]+/g, ' ').replace(/ ?([(),=]) ?/g, '$1').replace(/; ?/g, ';\n');
+  }
+  for (let i = 1; i < parts.length; i += 2) parts[i] = parts[i].replace(/\n/g, '');
+  return parts.join("'").trim() + '\n';
+}
+// Cuts at the ends of lines, so that no piece is longer than the limit.
+function cut(text, limit) {
+  const pieces = [];
+  let piece = '';
+  for (const line of text.split(/(?<=\n)/)) {
+    if (line.length > limit) throw new Error('One line of the file is longer than a piece may be.');
+    if (piece.length + line.length > limit) { pieces.push(piece); piece = ''; }
+    piece += line;
+  }
+  if (piece) pieces.push(piece);
+  return pieces;
+}
+if (typeof document !== 'undefined') {
+  document.getElementById('file').addEventListener('change', async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const note = document.getElementById('note');
+    const box = document.getElementById('pieces');
+    box.textContent = '';
+    const text = await file.text();
+    if (!text.trimStart().startsWith('ISO-10303-21')) { note.textContent = 'This is not a STEP file. It should begin with ISO-10303-21.'; return; }
+    const small = tidy(text);
+    let pieces;
+    try { pieces = cut(small, 95000); } catch (error) { note.textContent = error.message; return; }
+    const room = small.length <= 270000 ? '' : ' That is too much for the form. Make the parts simpler: read "If the STEP file is too large" in the task.';
+    note.textContent = `${small.length} characters, ${pieces.length} piece(s).${room}`;
+    pieces.forEach((piece, i) => {
+      const name = pieces.length === 1 ? 'assembly.step' : `assembly-${i + 1}.step`;
+      const title = document.createElement('h2');
+      title.textContent = name;
+      const area = document.createElement('textarea');
+      area.readOnly = true;
+      area.value = piece;
+      area.setAttribute('aria-label', name);
+      const button = document.createElement('button');
+      button.textContent = `Copy ${name}`;
+      button.addEventListener('click', () => {
+        area.select();
+        const done = () => { button.textContent = `Copied ${name}`; };
+        if (navigator.clipboard) navigator.clipboard.writeText(piece).then(done, () => { document.execCommand('copy'); done(); });
+        else { document.execCommand('copy'); done(); }
+      });
+      box.append(title, button, area);
+    });
+  });
+}
+</script>
+</body>
+</html>

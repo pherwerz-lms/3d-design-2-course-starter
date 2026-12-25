@@ -1,0 +1,4 @@
+mate,kind,moving part,on part,lower limit,upper limit,unit
+Bolt in body,Slider,Bolt,Latch body,,,mm
+Knob on bolt,Fastened,Bolt knob,Bolt,,,
+Flap on body,Fastened,Flap,Latch body,,,
